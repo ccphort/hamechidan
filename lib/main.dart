@@ -7,5 +7,7 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Hive.initFlutter();
   await Hive.openBox<String>('favorites');
+  await Hive.openBox<String>('recent');
+  await Hive.openBox('settings');
   runApp(const ProviderScope(child: HamechidanApp()));
 }
