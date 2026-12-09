@@ -64,6 +64,13 @@ class _Home extends StatelessWidget{
   const SizedBox(height:20),Text('دسته‌بندی‌ها',style:Theme.of(context).textTheme.titleLarge),
   GridView.builder(shrinkWrap:true,physics:const NeverScrollableScrollPhysics(),itemCount:cats.length,gridDelegate:const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:2,crossAxisSpacing:10,mainAxisSpacing:10,childAspectRatio:1.25),
    itemBuilder:(_,i)=>_CategoryCard(cats[i],()=>openCategory(cats[i]))),
+  const SizedBox(height:20),Text('اخیراً خوانده‌شده',style:Theme.of(context).textTheme.titleLarge),
+  ValueListenableBuilder<Box<String>>(valueListenable:Hive.box<String>('recent').listenable(),builder:(_,box,__){
+   final ids=box.values.toList().reversed.take(5);
+   final recent=cats.expand((c)=>c.questions).where((q)=>ids.contains(q.id)).toList().reversed.toList();
+   if(recent.isEmpty)return const Padding(padding:EdgeInsets.symmetric(vertical:12),child:Text('هنوز پرسشی نخوانده‌ای. از یکی از دسته‌ها شروع کن!'));
+   return Column(children:recent.map((q)=>_QTile(q,()=>open(q))).toList());
+  }),
   const Center(child:Text('۴۰ پرسش در ۸ دسته')),
  ]);}
 }
