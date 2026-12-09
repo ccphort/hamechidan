@@ -24,7 +24,7 @@ jobs:
           channel: stable
           cache: true
       - name: Generate Android and Web platform scaffolding
-        run: flutter create --platforms=android,web --org app --project-name hamechidan .
+        run: flutter create --platforms=android,web --org app --project-name hamechidan --no-pub .
       - name: Sync central app configuration and local fonts
         run: python3 tool/sync_app_config.py
       - run: flutter pub get
