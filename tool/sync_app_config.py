@@ -61,4 +61,15 @@ for gradle_path in (ROOT / "android/app/build.gradle.kts", ROOT / "android/app/b
             replacement = f'        applicationId "{CONFIG["androidApplicationId"]}"'
         gradle = re.sub(pattern, replacement, gradle)
         gradle_path.write_text(gradle, encoding="utf-8")
+# Keep the launcher label sourced from the same central identity file.
+manifest_path = ROOT / "android/app/src/main/AndroidManifest.xml"
+if manifest_path.exists():
+    manifest_xml = manifest_path.read_text(encoding="utf-8")
+    manifest_xml = re.sub(
+        r'android:label="[^"]*"',
+        f'android:label="{CONFIG["appNameFa"]}"',
+        manifest_xml,
+        count=1,
+    )
+    manifest_path.write_text(manifest_xml, encoding="utf-8")
 print("App configuration synchronized.")
