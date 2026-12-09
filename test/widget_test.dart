@@ -10,6 +10,8 @@ void main() {
     final directory = await Directory.systemTemp.createTemp('hamechidan-test');
     Hive.init(directory.path);
     await Hive.openBox<String>('favorites');
+    await Hive.openBox<String>('recent');
+    await Hive.openBox('settings');
     await tester.pumpWidget(const HamechidanApp());
     await tester.pumpAndSettle();
     expect(find.text('سلام، کنجکاو! 👋'), findsOneWidget);
