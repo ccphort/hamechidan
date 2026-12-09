@@ -1,10 +1,18 @@
 #!/usr/bin/env python3
 """Generate platform-facing identifiers from config/app_config.json."""
+import base64
 import json
 import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+
+# Decode bundled font assets so builds never depend on a font CDN.
+font_dir = ROOT / "assets/fonts"
+for font_name in ("Vazirmatn-Regular", "Vazirmatn-Bold"):
+    encoded = font_dir / f"{font_name}.ttf.b64"
+    target = font_dir / f"{font_name}.ttf"
+    target.write_bytes(base64.b64decode(encoded.read_text(encoding="ascii")))
 CONFIG = json.loads((ROOT / "config/app_config.json").read_text(encoding="utf-8"))
 
 def dart_string(value: str) -> str:
