@@ -1,0 +1,45 @@
+#!/usr/bin/env python3
+"""Generate platform-facing identifiers from config/app_config.json."""
+import json
+import re
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+CONFIG = json.loads((ROOT / "config/app_config.json").read_text(encoding="utf-8"))
+
+def dart_string(value: str) -> str:
+    return json.dumps(value, ensure_ascii=False)
+
+dart = f"""// GENERATED FILE. Edit config/app_config.json instead.
+abstract final class AppConfig {{
+  static const appNameFa = {dart_string(CONFIG["appNameFa"])};
+  static const appNameLatin = {dart_string(CONFIG["appNameLatin"])};
+  static const tagline = {dart_string(CONFIG["tagline"])};
+  static const androidApplicationId = {dart_string(CONFIG["androidApplicationId"])};
+  static const webTitle = {dart_string(CONFIG["webTitle"])};
+  static const locale = {dart_string(CONFIG["locale"])};
+  static const targetAgeMin = {CONFIG["targetAgeMin"]};
+  static const targetAgeMax = {CONFIG["targetAgeMax"]};
+}}
+"""
+(ROOT / "lib/app/app_config.dart").parent.mkdir(parents=True, exist_ok=True)
+(ROOT / "lib/app/app_config.dart").write_text(dart, encoding="utf-8")
+
+manifest = {
+    "name": CONFIG["appNameFa"], "short_name": CONFIG["appNameFa"],
+    "description": CONFIG["tagline"], "lang": CONFIG["locale"], "dir": "rtl",
+    "start_url": "./", "scope": "./", "display": "standalone",
+    "background_color": "#FFF9F1", "theme_color": "#176B65",
+    "icons": [
+        {"src": "icons/Icon-192.png", "sizes": "192x192", "type": "image/png"},
+        {"src": "icons/Icon-512.png", "sizes": "512x512", "type": "image/png"}
+    ]
+}
+(ROOT / "web").mkdir(parents=True, exist_ok=True)
+(ROOT / "web/manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+index = ROOT / "web/index.html"
+if index.exists():
+    html = index.read_text(encoding="utf-8")
+    html = re.sub(r"<title>.*?</title>", f"<title>{CONFIG['webTitle']}</title>", html, flags=re.S)
+    index.write_text(html, encoding="utf-8")
+print("App configuration synchronized.")
