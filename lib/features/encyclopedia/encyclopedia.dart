@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:hive_flutter/hive_flutter.dart';
+import 'package:share_plus/share_plus.dart';
 class Q {
  const Q(this.id,this.title,this.answer,this.categoryId,this.categoryTitle,this.related);
  final String id,title,answer,categoryId,categoryTitle; final List<String> related;
@@ -41,7 +42,7 @@ class _ShellState extends State<EncyclopediaShell>{
   cats=s.data!; final all=cats.expand((c)=>c.questions).toList();
   return Directionality(textDirection:TextDirection.rtl,child:Scaffold(
    body:SafeArea(child:IndexedStack(index:tab,children:[
-    _Home(cats,open,openCategory),_Categories(cats,openCategory),_Search(all,query,(v)=>setState(()=>query=v),open),_Saved(all,open),
+    _Home(cats,open,openCategory,widget.themeMode,widget.onThemeChanged),_Categories(cats,openCategory),_Search(all,query,(v)=>setState(()=>query=v),open),_Saved(all,open),
    ])),
    bottomNavigationBar:NavigationBar(selectedIndex:tab,onDestinationSelected:(v)=>setState(()=>tab=v),destinations:const[
     NavigationDestination(icon:Icon(Icons.home_outlined),label:'خانه'),NavigationDestination(icon:Icon(Icons.grid_view),label:'دسته‌ها'),
@@ -49,11 +50,11 @@ class _ShellState extends State<EncyclopediaShell>{
    ]),
   ));
  });
- void open(Q q)=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>_Answer(q,cats.expand((c)=>c.questions).toList())));
+ void open(Q q){ final recent=Hive.box<String>('recent'); recent.delete(q.id).then((_)=>recent.put(q.id,q.id)); Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>_Answer(q,cats.expand((c)=>c.questions).toList()))); }
  void openCategory(Category c)=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>_CategoryPage(c,open)));
 }
 class _Home extends StatelessWidget{
- const _Home(this.cats,this.open,this.openCategory); final List<Category> cats; final ValueChanged<Q> open; final ValueChanged<Category> openCategory;
+ const _Home(this.cats,this.open,this.openCategory,this.themeMode,this.onThemeChanged); final List<Category> cats; final ValueChanged<Q> open; final ValueChanged<Category> openCategory; final ThemeMode themeMode; final ValueChanged<ThemeMode> onThemeChanged;
  @override Widget build(BuildContext context){final q=cats.first.questions.first;return ListView(padding:const EdgeInsets.all(20),children:[
   Text('سلام، کنجکاو! 👋',style:Theme.of(context).textTheme.headlineSmall),const Text('هر روز یک چیز تازه یاد بگیر.'),
   const SizedBox(height:20),Text('پرسش امروز',style:Theme.of(context).textTheme.titleLarge),
@@ -105,7 +106,7 @@ class _AnswerState extends State<_Answer>{
  @override Widget build(BuildContext context){final q=widget.q;final box=Hive.box<String>('favorites');
  return Directionality(textDirection:TextDirection.rtl,child:Scaffold(appBar:AppBar(title:Text(q.categoryTitle),actions:[
   ValueListenableBuilder<Box<String>>(valueListenable:box.listenable(keys:[q.id]),builder:(_,b,__){final saved=b.containsKey(q.id);return IconButton(icon:Icon(saved?Icons.bookmark:Icons.bookmark_border),onPressed:()=>saved?box.delete(q.id):box.put(q.id,q.id));}),
-  IconButton(icon:const Icon(Icons.text_fields),onPressed:()=>showModalBottomSheet<void>(context:context,builder:(_)=>StatefulBuilder(builder:(ctx,update)=>Padding(padding:const EdgeInsets.all(20),child:Column(mainAxisSize:MainAxisSize.min,children:[const Text('اندازهٔ نوشته'),Slider(value:font,min:14,max:24,divisions:5,onChanged:(v){setState(()=>font=v);update((){});})]))))),
+  IconButton(tooltip:'اشتراک‌گذاری پاسخ',icon:const Icon(Icons.share_outlined),onPressed:()=>Share.share('${q.title}\\n\\n${q.answer}\\n\\nهمه‌چی‌دان | دایرةالمعارف نوجوان')),\n  IconButton(icon:const Icon(Icons.text_fields),onPressed:()=>showModalBottomSheet<void>(context:context,builder:(_)=>StatefulBuilder(builder:(ctx,update)=>Padding(padding:const EdgeInsets.all(20),child:Column(mainAxisSize:MainAxisSize.min,children:[const Text('اندازهٔ نوشته'),Slider(value:font,min:14,max:24,divisions:5,onChanged:(v){setState(()=>font=v);update((){});})]))))),
  ]),body:ListView(padding:const EdgeInsets.all(22),children:[
   Chip(label:Text(q.categoryTitle)),Text(q.title,style:Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight:FontWeight.bold,height:1.7)),
   ...q.answer.split('\n\n').map((p)=>Padding(padding:const EdgeInsets.only(top:12),child:Text(p,style:TextStyle(fontSize:font,height:1.9)))),
@@ -127,3 +128,20 @@ IconData _icon(String key)=>switch(key){
  'science'=>Icons.science,'body'=>Icons.favorite,'space'=>Icons.rocket_launch,'nature'=>Icons.eco,
  'history'=>Icons.account_balance,'technology'=>Icons.devices,'health'=>Icons.health_and_safety,_=>Icons.people,
 };
+
+class _Settings extends StatelessWidget {
+ const _Settings(this.mode,this.changed); final ThemeMode mode; final ValueChanged<ThemeMode> changed;
+ @override Widget build(BuildContext context)=>Directionality(textDirection:TextDirection.rtl,child:Scaffold(
+  appBar:AppBar(title:const Text('تنظیمات')),
+  body:ListView(padding:const EdgeInsets.all(20),children:[
+   Text('ظاهر برنامه',style:Theme.of(context).textTheme.titleLarge),
+   const SizedBox(height:8),
+   RadioListTile<ThemeMode>(value:ThemeMode.system,groupValue:mode,title:const Text('هماهنگ با دستگاه'),onChanged:(v)=>changed(v!)),
+   RadioListTile<ThemeMode>(value:ThemeMode.light,groupValue:mode,title:const Text('روشن'),onChanged:(v)=>changed(v!)),
+   RadioListTile<ThemeMode>(value:ThemeMode.dark,groupValue:mode,title:const Text('تاریک'),onChanged:(v)=>changed(v!)),
+   const Divider(height:32),
+   Text('دربارهٔ همه‌چی‌دان',style:Theme.of(context).textTheme.titleLarge),
+   const SizedBox(height:8),const Text('همه‌چی‌دان؛ دایرةالمعارف نوجوان.\nنسخهٔ آزمایشی ۰٫۱٫۰\nمحتوا برای یادگیری و آشنایی عمومی تهیه شده است و جایگزین نظر متخصصان پزشکی یا علمی نیست.'),
+  ]),
+ ));
+}
