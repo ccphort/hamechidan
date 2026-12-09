@@ -46,6 +46,11 @@ if index.exists():
 for gradle_path in (ROOT / "android/app/build.gradle.kts", ROOT / "android/app/build.gradle"):
     if gradle_path.exists():
         gradle = gradle_path.read_text(encoding="utf-8")
-        gradle = re.sub(r'(?m)^\\s*applicationId\\s*(?:=\\s*)?["\\'][^"\\']+["\\']', f'        applicationId = "{CONFIG["androidApplicationId"]}"' if gradle_path.suffix == ".kts" else f'        applicationId "{CONFIG["androidApplicationId"]}"', gradle)
+        pattern = r"(?m)^\\s*applicationId\\s*(?:=\\s*)?['\"][^'\"]+['\"]"
+        if gradle_path.suffix == ".kts":
+            replacement = f'        applicationId = "{CONFIG["androidApplicationId"]}"'
+        else:
+            replacement = f'        applicationId "{CONFIG["androidApplicationId"]}"'
+        gradle = re.sub(pattern, replacement, gradle)
         gradle_path.write_text(gradle, encoding="utf-8")
 print("App configuration synchronized.")
