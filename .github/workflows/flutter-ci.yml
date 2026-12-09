@@ -25,8 +25,10 @@ jobs:
         run: python3 tool/sync_app_config.py
       - name: Install dependencies
         run: flutter pub get
+      - name: Validate offline content
+        run: python3 tool/validate_content.py
       - name: Analyze
-        run: flutter analyze --no-pub --no-fatal-infos
+        run: flutter analyze --no-pub --no-fatal-infos --no-fatal-infos
       - name: Test
         run: flutter test --no-pub
       - name: Build Android APK
