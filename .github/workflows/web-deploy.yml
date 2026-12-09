@@ -1,0 +1,46 @@
+name: Deploy Web to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Generate Android and Web platform scaffolding
+        run: flutter create --platforms=android,web --org app --project-name hamechidan .
+      - name: Sync central app configuration and local fonts
+        run: python3 tool/sync_app_config.py
+      - run: flutter pub get
+      - name: Build offline-first PWA
+        run: flutter build web --release --base-href "/${GITHUB_REPOSITORY#*/}/" --pwa-strategy=offline-first
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: build/web
+
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
