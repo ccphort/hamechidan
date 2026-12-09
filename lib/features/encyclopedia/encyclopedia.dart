@@ -31,7 +31,9 @@ String normalizePersian(String s){
  .replaceAll(RegExp(r'\s+'),' ').trim().toLowerCase();
 }
 class EncyclopediaShell extends StatefulWidget {
- const EncyclopediaShell({super.key});
+ const EncyclopediaShell({super.key, required this.themeMode, required this.onThemeChanged});
+ final ThemeMode themeMode;
+ final ValueChanged<ThemeMode> onThemeChanged;
  @override State<EncyclopediaShell> createState()=>_ShellState();
 }
 class _ShellState extends State<EncyclopediaShell>{
@@ -56,7 +58,7 @@ class _ShellState extends State<EncyclopediaShell>{
 class _Home extends StatelessWidget{
  const _Home(this.cats,this.open,this.openCategory,this.themeMode,this.onThemeChanged); final List<Category> cats; final ValueChanged<Q> open; final ValueChanged<Category> openCategory; final ThemeMode themeMode; final ValueChanged<ThemeMode> onThemeChanged;
  @override Widget build(BuildContext context){final q=cats.first.questions.first;return ListView(padding:const EdgeInsets.all(20),children:[
-  Text('سلام، کنجکاو! 👋',style:Theme.of(context).textTheme.headlineSmall),const Text('هر روز یک چیز تازه یاد بگیر.'),
+  Row(children:[Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('سلام، کنجکاو! 👋',style:Theme.of(context).textTheme.headlineSmall),const Text('هر روز یک چیز تازه یاد بگیر.')])),IconButton(tooltip:'تنظیمات',onPressed:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>_Settings(themeMode,onThemeChanged))),icon:const Icon(Icons.settings_outlined))]),
   const SizedBox(height:20),Text('پرسش امروز',style:Theme.of(context).textTheme.titleLarge),
   Card(color:Theme.of(context).colorScheme.primaryContainer,child:ListTile(title:Text(q.title),subtitle:const Text('برای خواندن پاسخ بزن'),onTap:()=>open(q))),
   const SizedBox(height:20),Text('دسته‌بندی‌ها',style:Theme.of(context).textTheme.titleLarge),
