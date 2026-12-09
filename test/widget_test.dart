@@ -13,7 +13,7 @@ void main() {
     await Hive.openBox<String>('recent');
     await Hive.openBox('settings');
     await tester.pumpWidget(const HamechidanApp());
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 2));
     expect(find.text('سلام، کنجکاو! 👋'), findsOneWidget);
     expect(find.text('دسته‌بندی‌ها'), findsOneWidget);
     expect(find.text('پرسش امروز'), findsOneWidget);
