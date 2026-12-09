@@ -28,7 +28,7 @@ python3 tool/sync_app_config.py
 پیش‌نیازها: Flutter stable، Dart همراه Flutter و Python 3.
 
 ```bash
-flutter create --platforms=android,web --org app --project-name hamechidan .
+flutter create --platforms=android,web --org app --project-name hamechidan --no-pub .
 python3 tool/sync_app_config.py
 flutter pub get
 flutter run
