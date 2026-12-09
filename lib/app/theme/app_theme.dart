@@ -67,6 +67,7 @@ abstract final class AppTheme {
     );
     return ThemeData(
       useMaterial3: true,
+      fontFamily: 'Vazirmatn',
       colorScheme: scheme,
       scaffoldBackgroundColor: AppPalette.darkCanvas,
       visualDensity: VisualDensity.standard,
