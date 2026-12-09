@@ -1,0 +1,129 @@
+import 'dart:convert';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:hive_flutter/hive_flutter.dart';
+class Q {
+ const Q(this.id,this.title,this.answer,this.categoryId,this.categoryTitle,this.related);
+ final String id,title,answer,categoryId,categoryTitle; final List<String> related;
+ factory Q.from(Map<String,dynamic> j,String id,String title)=>Q(j['id'],j['question'],j['answer'],id,title,List<String>.from(j['related']??const[]));
+}
+class Category {
+ const Category(this.id,this.title,this.description,this.icon,this.color,this.questions);
+ final String id,title,description,icon; final Color color; final List<Q> questions;
+}
+class EncyclopediaRepository {
+ const EncyclopediaRepository();
+ Future<List<Category>> load() async {
+  final data=jsonDecode(await rootBundle.loadString('assets/content/encyclopedia_fa.json')) as Map<String,dynamic>;
+  return (data['categories'] as List).map((e){
+   final j=e as Map<String,dynamic>; final id=j['id'] as String; final title=j['title'] as String;
+   return Category(id,title,j['description'],j['icon'],Color(int.parse((j['color'] as String).replaceFirst('#','0xFF'))),
+    (j['questions'] as List).map((q)=>Q.from(q as Map<String,dynamic>,id,title)).toList());
+  }).toList();
+ }
+}
+String normalizePersian(String s){
+ const fa='۰۱۲۳۴۵۶۷۸۹',ar='٠١٢٣٤٥٦٧٨٩';
+ return s.replaceAll('ي','ی').replaceAll('ى','ی').replaceAll('ك','ک')
+ .replaceAllMapped(RegExp('[٠-٩]'),(m)=>fa[ar.indexOf(m[0]!)])
+ .replaceAll(RegExp('[ًٌٍَُِّْٰ]'),'').replaceAll('\u200c',' ')
+ .replaceAll(RegExp(r'\s+'),' ').trim().toLowerCase();
+}
+class EncyclopediaShell extends StatefulWidget {
+ const EncyclopediaShell({super.key});
+ @override State<EncyclopediaShell> createState()=>_ShellState();
+}
+class _ShellState extends State<EncyclopediaShell>{
+ final future=const EncyclopediaRepository().load(); List<Category> cats=[]; int tab=0; String query='';
+ @override Widget build(BuildContext context)=>FutureBuilder<List<Category>>(future:future,builder:(context,s){
+  if(s.hasError)return const Scaffold(body:Center(child:Text('بارگذاری محتوا انجام نشد.')));
+  if(!s.hasData)return const Scaffold(body:Center(child:CircularProgressIndicator()));
+  cats=s.data!; final all=cats.expand((c)=>c.questions).toList();
+  return Directionality(textDirection:TextDirection.rtl,child:Scaffold(
+   body:SafeArea(child:IndexedStack(index:tab,children:[
+    _Home(cats,open,openCategory),_Categories(cats,openCategory),_Search(all,query,(v)=>setState(()=>query=v),open),_Saved(all,open),
+   ])),
+   bottomNavigationBar:NavigationBar(selectedIndex:tab,onDestinationSelected:(v)=>setState(()=>tab=v),destinations:const[
+    NavigationDestination(icon:Icon(Icons.home_outlined),label:'خانه'),NavigationDestination(icon:Icon(Icons.grid_view),label:'دسته‌ها'),
+    NavigationDestination(icon:Icon(Icons.search),label:'جست‌وجو'),NavigationDestination(icon:Icon(Icons.bookmark_border),label:'ذخیره‌ها'),
+   ]),
+  ));
+ });
+ void open(Q q)=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>_Answer(q,cats.expand((c)=>c.questions).toList())));
+ void openCategory(Category c)=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>_CategoryPage(c,open)));
+}
+class _Home extends StatelessWidget{
+ const _Home(this.cats,this.open,this.openCategory); final List<Category> cats; final ValueChanged<Q> open; final ValueChanged<Category> openCategory;
+ @override Widget build(BuildContext context){final q=cats.first.questions.first;return ListView(padding:const EdgeInsets.all(20),children:[
+  Text('سلام، کنجکاو! 👋',style:Theme.of(context).textTheme.headlineSmall),const Text('هر روز یک چیز تازه یاد بگیر.'),
+  const SizedBox(height:20),Text('پرسش امروز',style:Theme.of(context).textTheme.titleLarge),
+  Card(color:Theme.of(context).colorScheme.primaryContainer,child:ListTile(title:Text(q.title),subtitle:const Text('برای خواندن پاسخ بزن'),onTap:()=>open(q))),
+  const SizedBox(height:20),Text('دسته‌بندی‌ها',style:Theme.of(context).textTheme.titleLarge),
+  GridView.builder(shrinkWrap:true,physics:const NeverScrollableScrollPhysics(),itemCount:cats.length,gridDelegate:const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:2,crossAxisSpacing:10,mainAxisSpacing:10,childAspectRatio:1.25),
+   itemBuilder:(_,i)=>_CategoryCard(cats[i],()=>openCategory(cats[i]))),
+  const Center(child:Text('۴۰ پرسش در ۸ دسته')),
+ ]);}
+}
+class _Categories extends StatelessWidget{
+ const _Categories(this.items,this.open);final List<Category> items;final ValueChanged<Category> open;
+ @override Widget build(BuildContext context)=>ListView(padding:const EdgeInsets.all(18),children:[
+  Text('همهٔ دسته‌ها',style:Theme.of(context).textTheme.headlineSmall),
+  ...items.map((c)=>Card(child:ListTile(onTap:()=>open(c),leading:Icon(_icon(c.icon),color:c.color),title:Text(c.title),subtitle:Text(c.description),trailing:const Text('۵ پرسش')))),
+ ]);
+}
+class _CategoryPage extends StatelessWidget{
+ const _CategoryPage(this.category,this.open);final Category category;final ValueChanged<Q> open;
+ @override Widget build(BuildContext context)=>Directionality(textDirection:TextDirection.rtl,child:Scaffold(appBar:AppBar(title:Text(category.title)),body:ListView(padding:const EdgeInsets.all(18),children:[
+  Text(category.description),...category.questions.map((q)=>_QTile(q,()=>open(q))),
+ ])));
+}
+class _Search extends StatelessWidget{
+ const _Search(this.items,this.query,this.changed,this.open);final List<Q> items;final String query;final ValueChanged<String> changed;final ValueChanged<Q> open;
+ @override Widget build(BuildContext context){final term=normalizePersian(query);final found=term.isEmpty?<Q>[]:items.where((q)=>normalizePersian('${q.title} ${q.answer} ${q.categoryTitle}').contains(term)).toList();
+ return ListView(padding:const EdgeInsets.all(18),children:[
+  Text('جست‌وجو',style:Theme.of(context).textTheme.headlineSmall),TextField(onChanged:changed,decoration:const InputDecoration(hintText:'مثلاً هوش مصنوعی، خواب، فضا...',prefixIcon:Icon(Icons.search))),
+  if(term.isEmpty)const Text('یک کلمه یا عبارت بنویس تا سؤال‌های مرتبط را پیدا کنیم.')
+  else if(found.isEmpty)const Text('چیزی پیدا نشد؛ عبارت دیگری را امتحان کن.')
+  else Text('${found.length} نتیجه'),
+  ...found.map((q)=>_QTile(q,()=>open(q))),
+ ]);}
+}
+class _Saved extends StatelessWidget{
+ const _Saved(this.items,this.open);final List<Q> items;final ValueChanged<Q> open;
+ @override Widget build(BuildContext context)=>ValueListenableBuilder<Box<String>>(valueListenable:Hive.box<String>('favorites').listenable(),builder:(_,box,__){
+  final saved=items.where((q)=>box.containsKey(q.id)).toList();
+  return ListView(padding:const EdgeInsets.all(18),children:[Text('ذخیره‌شده‌ها',style:Theme.of(context).textTheme.headlineSmall),
+   if(saved.isEmpty)const Text('هنوز پرسشی ذخیره نکرده‌ای. در صفحهٔ پاسخ، نشانک را بزن.'),...saved.map((q)=>_QTile(q,()=>open(q)))]);
+ });
+}
+class _Answer extends StatefulWidget{
+ const _Answer(this.q,this.all);final Q q;final List<Q> all;
+ @override State<_Answer> createState()=>_AnswerState();
+}
+class _AnswerState extends State<_Answer>{
+ double font=16;
+ @override Widget build(BuildContext context){final q=widget.q;final box=Hive.box<String>('favorites');
+ return Directionality(textDirection:TextDirection.rtl,child:Scaffold(appBar:AppBar(title:Text(q.categoryTitle),actions:[
+  ValueListenableBuilder<Box<String>>(valueListenable:box.listenable(keys:[q.id]),builder:(_,b,__){final saved=b.containsKey(q.id);return IconButton(icon:Icon(saved?Icons.bookmark:Icons.bookmark_border),onPressed:()=>saved?box.delete(q.id):box.put(q.id,q.id));}),
+  IconButton(icon:const Icon(Icons.text_fields),onPressed:()=>showModalBottomSheet<void>(context:context,builder:(_)=>StatefulBuilder(builder:(ctx,update)=>Padding(padding:const EdgeInsets.all(20),child:Column(mainAxisSize:MainAxisSize.min,children:[const Text('اندازهٔ نوشته'),Slider(value:font,min:14,max:24,divisions:5,onChanged:(v){setState(()=>font=v);update((){});})]))))),
+ ]),body:ListView(padding:const EdgeInsets.all(22),children:[
+  Chip(label:Text(q.categoryTitle)),Text(q.title,style:Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight:FontWeight.bold,height:1.7)),
+  ...q.answer.split('\n\n').map((p)=>Padding(padding:const EdgeInsets.only(top:12),child:Text(p,style:TextStyle(fontSize:font,height:1.9)))),
+  if(q.related.isNotEmpty)Text('این‌ها را هم بخوان',style:Theme.of(context).textTheme.titleLarge),
+  ...widget.all.where((x)=>q.related.contains(x.id)).map((x)=>_QTile(x,()=>Navigator.pushReplacement(context,MaterialPageRoute<void>(builder:(_)=>_Answer(x,widget.all))))),
+ ])));}
+}
+class _CategoryCard extends StatelessWidget{
+ const _CategoryCard(this.item,this.tap);final Category item;final VoidCallback tap;
+ @override Widget build(BuildContext context)=>Card(child:InkWell(onTap:tap,child:Padding(padding:const EdgeInsets.all(14),child:Column(crossAxisAlignment:CrossAxisAlignment.start,mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[
+  CircleAvatar(backgroundColor:item.color.withValues(alpha:.15),child:Icon(_icon(item.icon),color:item.color)),Text(item.title,style:const TextStyle(fontWeight:FontWeight.bold)),const Text('۵ پرسش'),
+ ]))));
+}
+class _QTile extends StatelessWidget{
+ const _QTile(this.q,this.tap);final Q q;final VoidCallback tap;
+ @override Widget build(BuildContext context)=>Card(margin:const EdgeInsets.only(bottom:8),child:ListTile(onTap:tap,title:Text(q.title),subtitle:Text(q.categoryTitle),trailing:const Icon(Icons.chevron_left)));
+}
+IconData _icon(String key)=>switch(key){
+ 'science'=>Icons.science,'body'=>Icons.favorite,'space'=>Icons.rocket_launch,'nature'=>Icons.eco,
+ 'history'=>Icons.account_balance,'technology'=>Icons.devices,'health'=>Icons.health_and_safety,_=>Icons.people,
+};
