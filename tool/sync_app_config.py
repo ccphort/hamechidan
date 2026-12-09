@@ -42,4 +42,10 @@ if index.exists():
     html = index.read_text(encoding="utf-8")
     html = re.sub(r"<title>.*?</title>", f"<title>{CONFIG['webTitle']}</title>", html, flags=re.S)
     index.write_text(html, encoding="utf-8")
+# Keep Android's build-time application ID sourced from the same JSON.
+for gradle_path in (ROOT / "android/app/build.gradle.kts", ROOT / "android/app/build.gradle"):
+    if gradle_path.exists():
+        gradle = gradle_path.read_text(encoding="utf-8")
+        gradle = re.sub(r'(?m)^\\s*applicationId\\s*(?:=\\s*)?["\\'][^"\\']+["\\']', f'        applicationId = "{CONFIG["androidApplicationId"]}"' if gradle_path.suffix == ".kts" else f'        applicationId "{CONFIG["androidApplicationId"]}"', gradle)
+        gradle_path.write_text(gradle, encoding="utf-8")
 print("App configuration synchronized.")
