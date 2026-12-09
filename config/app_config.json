@@ -1,0 +1,10 @@
+{
+  "appNameFa": "همه‌چی‌دان",
+  "appNameLatin": "Hamechidan",
+  "tagline": "دایرةالمعارف نوجوان",
+  "androidApplicationId": "app.hamechidan",
+  "webTitle": "همه‌چی‌دان",
+  "locale": "fa",
+  "targetAgeMin": 12,
+  "targetAgeMax": 17
+}
