@@ -22,10 +22,16 @@ jobs:
       - name: Sync central app configuration
         run: python3 tool/sync_app_config.py
       - run: flutter pub get
-      - run: flutter test
+      - name: Validate offline content
+        run: python3 tool/validate_content.py
+      - run: flutter test --no-pub
       - name: Build release APK
         run: flutter build apk --release
       - name: Publish APK
         uses: softprops/action-gh-release@v2
         with:
+          name: همه‌چی‌دان ${{ github.ref_name }}
+          body: |
+            بازی دانستنی‌های همه‌چی‌دان برای Android.
+            فایل `app-release.apk` را دانلود و نصب کنید (ممکن است لازم باشد نصب از منابع ناشناس را مجاز کنید).
           files: build/app/outputs/flutter-apk/app-release.apk

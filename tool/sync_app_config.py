@@ -3,6 +3,7 @@
 import base64
 import json
 import re
+import shutil
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -37,10 +38,12 @@ manifest = {
     "name": CONFIG["appNameFa"], "short_name": CONFIG["appNameFa"],
     "description": CONFIG["tagline"], "lang": CONFIG["locale"], "dir": "rtl",
     "start_url": "./", "scope": "./", "display": "standalone",
-    "background_color": "#FFF9F1", "theme_color": "#176B65",
+    "background_color": "#150A33", "theme_color": "#3B1E7A",
     "icons": [
         {"src": "icons/Icon-192.png", "sizes": "192x192", "type": "image/png"},
-        {"src": "icons/Icon-512.png", "sizes": "512x512", "type": "image/png"}
+        {"src": "icons/Icon-512.png", "sizes": "512x512", "type": "image/png"},
+        {"src": "icons/Icon-maskable-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable"},
+        {"src": "icons/Icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
     ]
 }
 (ROOT / "web").mkdir(parents=True, exist_ok=True)
@@ -72,4 +75,15 @@ if manifest_path.exists():
         count=1,
     )
     manifest_path.write_text(manifest_xml, encoding="utf-8")
+# Brand assets: launcher icons, native splash and web icons live in
+# branding/ and are copied over the scaffolding created by `flutter create`.
+android_res = ROOT / "android/app/src/main/res"
+if android_res.exists():
+    shutil.copytree(ROOT / "branding/android/res", android_res, dirs_exist_ok=True)
+web_dir = ROOT / "web"
+if (web_dir / "index.html").exists():
+    (web_dir / "icons").mkdir(parents=True, exist_ok=True)
+    for icon in (ROOT / "branding/web").glob("Icon-*.png"):
+        shutil.copy2(icon, web_dir / "icons" / icon.name)
+    shutil.copy2(ROOT / "branding/web/favicon.png", web_dir / "favicon.png")
 print("App configuration synchronized.")

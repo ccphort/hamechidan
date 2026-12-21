@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:share_plus/share_plus.dart';
+import '../../app/theme_mode.dart';
+import '../../app/theme/app_theme.dart';
 class Q {
  const Q(this.id,this.title,this.answer,this.categoryId,this.categoryTitle,this.related);
  final String id,title,answer,categoryId,categoryTitle; final List<String> related;
@@ -29,6 +31,14 @@ String normalizePersian(String s){
  .replaceAllMapped(RegExp('[٠-٩]'),(m)=>fa[ar.indexOf(m[0]!)])
  .replaceAll(RegExp('[ًٌٍَُِّْٰ]'),'').replaceAll('\u200c',' ')
  .replaceAll(RegExp(r'\s+'),' ').trim().toLowerCase();
+}
+/// Encyclopedia ("learn mode") entry point opened from the game hub.
+class LibraryScreen extends StatelessWidget {
+ const LibraryScreen({super.key});
+ @override Widget build(BuildContext context)=>ValueListenableBuilder<ThemeMode>(valueListenable:themeModeNotifier,builder:(context,mode,_){
+  final brightness=switch(mode){ThemeMode.light=>Brightness.light,ThemeMode.dark=>Brightness.dark,_=>MediaQuery.platformBrightnessOf(context)};
+  return Theme(data:brightness==Brightness.dark?AppTheme.dark():AppTheme.light(),child:EncyclopediaShell(themeMode:mode,onThemeChanged:setThemeMode));
+ });
 }
 class EncyclopediaShell extends StatefulWidget {
  const EncyclopediaShell({super.key, required this.themeMode, required this.onThemeChanged});
@@ -58,7 +68,7 @@ class _ShellState extends State<EncyclopediaShell>{
 class _Home extends StatelessWidget{
  const _Home(this.cats,this.open,this.openCategory,this.themeMode,this.onThemeChanged); final List<Category> cats; final ValueChanged<Q> open; final ValueChanged<Category> openCategory; final ThemeMode themeMode; final ValueChanged<ThemeMode> onThemeChanged;
  @override Widget build(BuildContext context){final q=cats.first.questions.first;return ListView(padding:const EdgeInsets.all(20),children:[
-  Row(children:[Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('سلام، کنجکاو! 👋',style:Theme.of(context).textTheme.headlineSmall),const Text('هر روز یک چیز تازه یاد بگیر.')])),IconButton(tooltip:'تنظیمات',onPressed:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>_Settings(themeMode,onThemeChanged))),icon:const Icon(Icons.settings_outlined))]),
+  Row(children:[if(Navigator.of(context).canPop())IconButton(tooltip:'بازگشت به بازی',onPressed:()=>Navigator.of(context).pop(),icon:const Icon(Icons.arrow_back)),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('کتابخانهٔ دانش 📚',style:Theme.of(context).textTheme.headlineSmall),const Text('پاسخ کامل همهٔ پرسش‌های بازی اینجاست.')])),IconButton(tooltip:'تنظیمات',onPressed:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>_Settings(themeMode,onThemeChanged))),icon:const Icon(Icons.settings_outlined))]),
   const SizedBox(height:20),Text('پرسش امروز',style:Theme.of(context).textTheme.titleLarge),
   Card(color:Theme.of(context).colorScheme.primaryContainer,child:ListTile(title:Text(q.title),subtitle:const Text('برای خواندن پاسخ بزن'),onTap:()=>open(q))),
   const SizedBox(height:20),Text('دسته‌بندی‌ها',style:Theme.of(context).textTheme.titleLarge),
@@ -71,14 +81,14 @@ class _Home extends StatelessWidget{
    if(recent.isEmpty)return const Padding(padding:EdgeInsets.symmetric(vertical:12),child:Text('هنوز پرسشی نخوانده‌ای. از یکی از دسته‌ها شروع کن!'));
    return Column(children:recent.map((q)=>_QTile(q,()=>open(q))).toList());
   }),
-  const Center(child:Text('۴۰ پرسش در ۸ دسته')),
+  Center(child:Text('${_fa(cats.fold<int>(0,(s,c)=>s+c.questions.length))} پرسش در ${_fa(cats.length)} دسته')),
  ]);}
 }
 class _Categories extends StatelessWidget{
  const _Categories(this.items,this.open);final List<Category> items;final ValueChanged<Category> open;
  @override Widget build(BuildContext context)=>ListView(padding:const EdgeInsets.all(18),children:[
   Text('همهٔ دسته‌ها',style:Theme.of(context).textTheme.headlineSmall),
-  ...items.map((c)=>Card(child:ListTile(onTap:()=>open(c),leading:Icon(_icon(c.icon),color:c.color),title:Text(c.title),subtitle:Text(c.description),trailing:const Text('۵ پرسش')))),
+  ...items.map((c)=>Card(child:ListTile(onTap:()=>open(c),leading:Icon(_icon(c.icon),color:c.color),title:Text(c.title),subtitle:Text(c.description),trailing:Text('${_fa(c.questions.length)} پرسش')))),
  ]);
 }
 class _CategoryPage extends StatelessWidget{
@@ -127,7 +137,7 @@ class _AnswerState extends State<_Answer>{
 class _CategoryCard extends StatelessWidget{
  const _CategoryCard(this.item,this.tap);final Category item;final VoidCallback tap;
  @override Widget build(BuildContext context)=>Card(child:InkWell(onTap:tap,child:Padding(padding:const EdgeInsets.all(14),child:Column(crossAxisAlignment:CrossAxisAlignment.start,mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[
-  CircleAvatar(backgroundColor:item.color.withValues(alpha:.15),child:Icon(_icon(item.icon),color:item.color)),Text(item.title,style:const TextStyle(fontWeight:FontWeight.bold)),const Text('۵ پرسش'),
+  CircleAvatar(backgroundColor:item.color.withValues(alpha:.15),child:Icon(_icon(item.icon),color:item.color)),Text(item.title,style:const TextStyle(fontWeight:FontWeight.bold)),Text('${_fa(item.questions.length)} پرسش'),
  ]))));
 }
 class _QTile extends StatelessWidget{
@@ -144,14 +154,18 @@ class _Settings extends StatelessWidget {
  @override Widget build(BuildContext context)=>Directionality(textDirection:TextDirection.rtl,child:Scaffold(
   appBar:AppBar(title:const Text('تنظیمات')),
   body:ListView(padding:const EdgeInsets.all(20),children:[
-   Text('ظاهر برنامه',style:Theme.of(context).textTheme.titleLarge),
+   Text('ظاهر کتابخانه',style:Theme.of(context).textTheme.titleLarge),
    const SizedBox(height:8),
-   RadioListTile<ThemeMode>(value:ThemeMode.system,groupValue:mode,title:const Text('هماهنگ با دستگاه'),onChanged:(v)=>changed(v!)),
-   RadioListTile<ThemeMode>(value:ThemeMode.light,groupValue:mode,title:const Text('روشن'),onChanged:(v)=>changed(v!)),
-   RadioListTile<ThemeMode>(value:ThemeMode.dark,groupValue:mode,title:const Text('تاریک'),onChanged:(v)=>changed(v!)),
+   SegmentedButton<ThemeMode>(segments:const[
+    ButtonSegment(value:ThemeMode.system,label:Text('خودکار'),icon:Icon(Icons.brightness_auto)),
+    ButtonSegment(value:ThemeMode.light,label:Text('روشن'),icon:Icon(Icons.light_mode)),
+    ButtonSegment(value:ThemeMode.dark,label:Text('تاریک'),icon:Icon(Icons.dark_mode)),
+   ],selected:{mode},onSelectionChanged:(v){changed(v.first);Navigator.of(context).pop();}),
    const Divider(height:32),
    Text('دربارهٔ همه‌چی‌دان',style:Theme.of(context).textTheme.titleLarge),
-   const SizedBox(height:8),const Text('همه‌چی‌دان؛ دایرةالمعارف نوجوان.\nنسخهٔ آزمایشی ۰٫۱٫۰\nمحتوا برای یادگیری و آشنایی عمومی تهیه شده است و جایگزین نظر متخصصان پزشکی یا علمی نیست.'),
+   const SizedBox(height:8),const Text('همه‌چی‌دان؛ دایرةالمعارف نوجوان.\nنسخهٔ ۱٫۰٫۰\nمحتوا برای یادگیری و آشنایی عمومی تهیه شده است و جایگزین نظر متخصصان پزشکی یا علمی نیست.'),
   ]),
  ));
 }
+
+String _fa(int n){const d='۰۱۲۳۴۵۶۷۸۹';return n.toString().replaceAllMapped(RegExp(r'[0-9]'),(m)=>d[int.parse(m[0]!)]);}

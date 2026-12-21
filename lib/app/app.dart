@@ -1,28 +1,33 @@
 import 'package:flutter/material.dart';
-import 'package:hive_flutter/hive_flutter.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+
+import '../features/game/game_scope.dart';
+import '../features/game/progress.dart';
+import '../features/game/splash_screen.dart';
 import 'app_config.dart';
 import 'theme/app_theme.dart';
-import '../features/encyclopedia/encyclopedia.dart';
+import 'theme_mode.dart';
 
-class HamechidanApp extends StatefulWidget {
-  const HamechidanApp({super.key});
-  @override State<HamechidanApp> createState() => _HamechidanAppState();
-}
-class _HamechidanAppState extends State<HamechidanApp> {
-  late ThemeMode mode;
-  @override void initState() {
-    super.initState();
-    final saved = Hive.box('settings').get('themeMode', defaultValue: 'system') as String;
-    mode = switch (saved) { 'light' => ThemeMode.light, 'dark' => ThemeMode.dark, _ => ThemeMode.system };
-  }
-  void setMode(ThemeMode value) {
-    setState(() => mode = value);
-    Hive.box('settings').put('themeMode', switch (value) { ThemeMode.light => 'light', ThemeMode.dark => 'dark', _ => 'system' });
-  }
-  @override Widget build(BuildContext context) => MaterialApp(
-    title: AppConfig.appNameFa, debugShowCheckedModeBanner: false,
-    locale: const Locale('fa'), supportedLocales: const [Locale('fa')],
-    theme: AppTheme.light(), darkTheme: AppTheme.dark(), themeMode: mode,
-    home: EncyclopediaShell(themeMode: mode, onThemeChanged: setMode),
-  );
+class HamechidanApp extends StatelessWidget {
+  const HamechidanApp({super.key, required this.progress});
+  final ProgressController progress;
+
+  @override
+  Widget build(BuildContext context) => GameScope(
+        progress: progress,
+        child: ValueListenableBuilder<ThemeMode>(
+          valueListenable: themeModeNotifier,
+          builder: (context, mode, _) => MaterialApp(
+            title: AppConfig.appNameFa,
+            debugShowCheckedModeBanner: false,
+            locale: const Locale('fa'),
+            supportedLocales: const [Locale('fa')],
+            localizationsDelegates: GlobalMaterialLocalizations.delegates,
+            theme: AppTheme.light(),
+            darkTheme: AppTheme.dark(),
+            themeMode: mode,
+            home: const SplashScreen(),
+          ),
+        ),
+      );
 }

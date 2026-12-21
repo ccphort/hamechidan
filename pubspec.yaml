@@ -1,7 +1,7 @@
 name: hamechidan
-description: Persian offline encyclopedia for teenagers.
+description: Hamechidan - a Persian trivia quiz game and offline encyclopedia for teenagers.
 publish_to: 'none'
-version: 0.1.0+1
+version: 1.0.0+2
 
 environment:
   sdk: '>=3.4.0 <4.0.0'
@@ -28,6 +28,7 @@ flutter:
   generate: true
   assets:
     - assets/content/
+    - assets/images/
   fonts:
     - family: Vazirmatn
       fonts:

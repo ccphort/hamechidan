@@ -23,3 +23,15 @@ android/key.properties
 # OS
 .DS_Store
 Thumbs.db
+
+# Decoded at build time from .ttf.b64 by tool/sync_app_config.py
+assets/fonts/*.ttf
+
+# Generated platform folders (created in CI by flutter create)
+/android/
+/web/
+/test/.test_coverage*
+*.iml
+pubspec.lock
+lib/l10n/app_localizations*.dart
+shots_test/
