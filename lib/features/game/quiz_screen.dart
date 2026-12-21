@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 
+import '../../app/responsive.dart';
 import '../../app/theme/app_theme.dart';
 import 'game_models.dart';
 import 'game_scope.dart';
@@ -28,10 +29,8 @@ class _QuizScreenState extends State<QuizScreen> with TickerProviderStateMixin {
   final _random = Random();
 
   late final AnimationController _timer = AnimationController(vsync: this);
-  late final AnimationController _shake =
-      AnimationController(vsync: this, duration: const Duration(milliseconds: 450));
-  late final AnimationController _pop =
-      AnimationController(vsync: this, duration: const Duration(milliseconds: 900));
+  late final AnimationController _shake = AnimationController(vsync: this, duration: const Duration(milliseconds: 450));
+  late final AnimationController _pop = AnimationController(vsync: this, duration: const Duration(milliseconds: 900));
 
   _Phase phase = _Phase.answering;
   int? selected;
@@ -105,7 +104,10 @@ class _QuizScreenState extends State<QuizScreen> with TickerProviderStateMixin {
   void _useFifty() {
     if (fiftyUsed || phase != _Phase.answering) return;
     GameScope.feedbackOf(context).tap();
-    final wrongIdx = [for (var i = 0; i < 4; i++) if (i != current.correctIndex) i]..shuffle(_random);
+    final wrongIdx = [
+      for (var i = 0; i < 4; i++)
+        if (i != current.correctIndex) i
+    ]..shuffle(_random);
     setState(() {
       fiftyUsed = true;
       hidden = wrongIdx.take(2).toSet();
@@ -172,111 +174,129 @@ class _QuizScreenState extends State<QuizScreen> with TickerProviderStateMixin {
         body: GameBackground(
           tint: world.color,
           child: SafeArea(
-            child: Column(children: [
-              // HUD
-              Padding(
-                padding: const EdgeInsets.fromLTRB(AppSpacing.x2, AppSpacing.x2, AppSpacing.x4, 0),
-                child: Row(children: [
-                  IconButton(
-                    tooltip: 'خروج',
-                    onPressed: () async {
-                      final navigator = Navigator.of(context);
-                      if (await _confirmExit()) navigator.pop();
-                    },
-                    icon: const Icon(Icons.close_rounded, color: Colors.white),
-                  ),
-                  HeartsRow(hearts: run.hearts, max: GameRules.hearts),
-                  const Spacer(),
-                  TweenAnimationBuilder<int>(
-                    tween: IntTween(begin: 0, end: run.score),
-                    duration: const Duration(milliseconds: 600),
-                    builder: (_, v, __) => StatChip(icon: Icons.bolt_rounded, value: faNum(v)),
-                  ),
-                ]),
-              ),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.x4, vertical: AppSpacing.x2),
-                child: _SegmentedProgress(total: questions.length, index: run.index, revealed: phase == _Phase.revealed),
-              ),
-              Expanded(
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.symmetric(horizontal: AppSpacing.x4),
-                  child: Column(children: [
-                    Row(children: [
-                      Text(
-                        level.isBoss ? 'چالش استاد' : 'پرسش ${faNum(run.index + 1)} از ${faNum(questions.length)}',
-                        style: TextStyle(color: Colors.white.withValues(alpha: .85), fontWeight: FontWeight.w700),
-                      ),
-                      const SizedBox(width: AppSpacing.x2),
-                      AnimatedSwitcher(
-                        duration: AppMotion.medium,
-                        transitionBuilder: (c, a) => ScaleTransition(scale: a, child: c),
-                        child: run.streak >= 3
-                            ? Container(
-                                key: ValueKey(multiplier),
-                                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.x2, vertical: 2),
-                                decoration: BoxDecoration(
-                                  gradient: GamePalette.brandGradient,
-                                  borderRadius: BorderRadius.circular(AppRadii.pill),
-                                ),
-                                child: Text('🔥 زنجیرهٔ ${faNum(run.streak)} · ×${faNum(multiplier.toStringAsFixed(1).replaceAll('.', '٫'))}',
-                                    style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 13)),
-                              )
-                            : const SizedBox.shrink(),
-                      ),
-                      const Spacer(),
-                      AnimatedBuilder(
-                        animation: _timer,
-                        builder: (_, __) => TimerRing(progress: 1 - _timer.value, secondsLeft: _secondsLeft),
-                      ),
-                    ]),
-                    const SizedBox(height: AppSpacing.x3),
-                    AnimatedSwitcher(
-                      duration: const Duration(milliseconds: 380),
-                      transitionBuilder: (child, a) => FadeTransition(
-                        opacity: a,
-                        child: SlideTransition(
-                          position: Tween(begin: const Offset(.25, 0), end: Offset.zero)
-                              .animate(CurvedAnimation(parent: a, curve: Curves.easeOutCubic)),
-                          child: child,
-                        ),
-                      ),
-                      child: _QuestionCard(
-                        key: ValueKey(run.index),
-                        prompt: q.question.prompt,
-                        shake: _shake,
-                        mood: phase == _Phase.answering
-                            ? OwlMood.thinking
-                            : (selected == q.correctIndex ? OwlMood.celebrate : OwlMood.encourage),
-                      ),
+            child: MaxWidth(
+              child: Column(children: [
+                // HUD
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(AppSpacing.x2, AppSpacing.x2, AppSpacing.x4, 0),
+                  child: Row(children: [
+                    IconButton(
+                      tooltip: 'خروج',
+                      onPressed: () async {
+                        final navigator = Navigator.of(context);
+                        if (await _confirmExit()) navigator.pop();
+                      },
+                      icon: const Icon(Icons.close_rounded, color: Colors.white),
                     ),
-                    const SizedBox(height: AppSpacing.x4),
-                    for (var i = 0; i < 4; i++)
-                      _OptionTile(
-                        key: ValueKey('${run.index}-$i'),
-                        index: i,
-                        text: q.options[i],
-                        state: _optionState(i),
-                        delay: i,
-                        onTap: () => _answer(i),
-                      ),
-                    if (phase == _Phase.answering)
-                      Padding(
-                        padding: const EdgeInsets.only(top: AppSpacing.x2),
-                        child: TextButton.icon(
-                          onPressed: fiftyUsed ? null : _useFifty,
-                          icon: Icon(Icons.auto_fix_high_rounded, color: fiftyUsed ? Colors.white30 : GamePalette.gold),
-                          label: Text(
-                            fiftyUsed ? 'کمک ۵۰:۵۰ استفاده شد' : 'کمک ۵۰:۵۰ (یک بار در هر مرحله)',
-                            style: TextStyle(color: fiftyUsed ? Colors.white30 : GamePalette.gold, fontWeight: FontWeight.w700),
-                          ),
-                        ),
-                      ),
-                    const SizedBox(height: 220),
+                    HeartsRow(hearts: run.hearts, max: GameRules.hearts),
+                    const Spacer(),
+                    TweenAnimationBuilder<int>(
+                      tween: IntTween(begin: 0, end: run.score),
+                      duration: const Duration(milliseconds: 600),
+                      builder: (_, v, __) => StatChip(icon: Icons.bolt_rounded, value: faNum(v)),
+                    ),
                   ]),
                 ),
-              ),
-            ]),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: AppSpacing.x4, vertical: AppSpacing.x2),
+                  child:
+                      _SegmentedProgress(total: questions.length, index: run.index, revealed: phase == _Phase.revealed),
+                ),
+                Expanded(
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.symmetric(horizontal: AppSpacing.x4),
+                    child: Column(children: [
+                      Row(children: [
+                        Expanded(
+                          child: Wrap(
+                            spacing: AppSpacing.x2,
+                            runSpacing: AppSpacing.x1,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              Text(
+                                level.isBoss
+                                    ? 'چالش استاد'
+                                    : 'پرسش ${faNum(run.index + 1)} از ${faNum(questions.length)}',
+                                style:
+                                    TextStyle(color: Colors.white.withValues(alpha: .85), fontWeight: FontWeight.w700),
+                              ),
+                              AnimatedSwitcher(
+                                duration: AppMotion.medium,
+                                transitionBuilder: (c, a) => ScaleTransition(scale: a, child: c),
+                                child: run.streak >= 3
+                                    ? Container(
+                                        key: ValueKey(multiplier),
+                                        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.x2, vertical: 2),
+                                        decoration: BoxDecoration(
+                                          gradient: GamePalette.brandGradient,
+                                          borderRadius: BorderRadius.circular(AppRadii.pill),
+                                        ),
+                                        child: Text(
+                                            '🔥 زنجیرهٔ ${faNum(run.streak)} · ×${faNum(multiplier.toStringAsFixed(1).replaceAll('.', '٫'))}',
+                                            style: const TextStyle(
+                                                color: Colors.white, fontWeight: FontWeight.w700, fontSize: 13)),
+                                      )
+                                    : const SizedBox.shrink(),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: AppSpacing.x2),
+                        AnimatedBuilder(
+                          animation: _timer,
+                          builder: (_, __) => TimerRing(progress: 1 - _timer.value, secondsLeft: _secondsLeft),
+                        ),
+                      ]),
+                      const SizedBox(height: AppSpacing.x3),
+                      AnimatedSwitcher(
+                        duration: const Duration(milliseconds: 380),
+                        transitionBuilder: (child, a) => FadeTransition(
+                          opacity: a,
+                          child: SlideTransition(
+                            position: Tween(begin: const Offset(.25, 0), end: Offset.zero)
+                                .animate(CurvedAnimation(parent: a, curve: Curves.easeOutCubic)),
+                            child: child,
+                          ),
+                        ),
+                        child: _QuestionCard(
+                          key: ValueKey(run.index),
+                          prompt: q.question.prompt,
+                          shake: _shake,
+                          mood: phase == _Phase.answering
+                              ? OwlMood.thinking
+                              : (selected == q.correctIndex ? OwlMood.celebrate : OwlMood.encourage),
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.x4),
+                      for (var i = 0; i < 4; i++)
+                        _OptionTile(
+                          key: ValueKey('${run.index}-$i'),
+                          index: i,
+                          text: q.options[i],
+                          state: _optionState(i),
+                          delay: i,
+                          onTap: () => _answer(i),
+                        ),
+                      if (phase == _Phase.answering)
+                        Padding(
+                          padding: const EdgeInsets.only(top: AppSpacing.x2),
+                          child: TextButton.icon(
+                            onPressed: fiftyUsed ? null : _useFifty,
+                            icon:
+                                Icon(Icons.auto_fix_high_rounded, color: fiftyUsed ? Colors.white30 : GamePalette.gold),
+                            label: Text(
+                              fiftyUsed ? 'کمک ۵۰:۵۰ استفاده شد' : 'کمک ۵۰:۵۰ (یک بار در هر مرحله)',
+                              style: TextStyle(
+                                  color: fiftyUsed ? Colors.white30 : GamePalette.gold, fontWeight: FontWeight.w700),
+                            ),
+                          ),
+                        ),
+                      const SizedBox(height: AppSpacing.x6),
+                    ]),
+                  ),
+                ),
+              ]),
+            ),
           ),
         ),
         bottomNavigationBar: AnimatedSwitcher(
@@ -287,17 +307,21 @@ class _QuizScreenState extends State<QuizScreen> with TickerProviderStateMixin {
             child: child,
           ),
           child: phase == _Phase.revealed
-              ? _FeedbackPanel(
-                  key: ValueKey('fb${run.index}'),
-                  correct: selected == q.correctIndex,
-                  timedOut: timedOut,
-                  points: lastPoints,
-                  correctAnswer: q.options[q.correctIndex],
-                  explanation: q.question.shortExplanation,
-                  lastStep: run.index + 1 >= questions.length || run.outOfHearts,
-                  outOfHearts: run.outOfHearts,
-                  onNext: _next,
-                  pop: _pop,
+              ? MaxWidth(
+                  key: ValueKey('fbw${run.index}'),
+                  alignment: Alignment.bottomCenter,
+                  child: _FeedbackPanel(
+                    key: ValueKey('fb${run.index}'),
+                    correct: selected == q.correctIndex,
+                    timedOut: timedOut,
+                    points: lastPoints,
+                    correctAnswer: q.options[q.correctIndex],
+                    explanation: q.question.shortExplanation,
+                    lastStep: run.index + 1 >= questions.length || run.outOfHearts,
+                    outOfHearts: run.outOfHearts,
+                    onNext: _next,
+                    pop: _pop,
+                  ),
                 )
               : const SizedBox.shrink(key: ValueKey('none')),
         ),
@@ -358,39 +382,49 @@ class _QuestionCard extends StatelessWidget {
           final dx = sin(t * pi * 6) * 12 * (1 - t);
           return Transform.translate(offset: Offset(dx, 0), child: child);
         },
-        child: Stack(clipBehavior: Clip.none, children: [
-          Container(
-            width: double.infinity,
-            margin: const EdgeInsets.only(top: 28),
-            padding: const EdgeInsets.fromLTRB(AppSpacing.x4, AppSpacing.x6, AppSpacing.x4, AppSpacing.x6),
-            decoration: BoxDecoration(
-              color: GamePalette.card,
-              borderRadius: BorderRadius.circular(AppRadii.xl),
-              boxShadow: [
-                BoxShadow(color: Colors.black.withValues(alpha: .3), blurRadius: 20, offset: const Offset(0, 10)),
-              ],
-            ),
-            child: Padding(
-              padding: const EdgeInsetsDirectional.only(end: 70),
-              child: Text(
-                prompt,
-                style: const TextStyle(color: GamePalette.cardInk, fontSize: 20, fontWeight: FontWeight.w700, height: 1.7),
+        child: LayoutBuilder(builder: (context, constraints) {
+          final mascot = (constraints.maxWidth * .22).clamp(64.0, 92.0);
+          return Stack(clipBehavior: Clip.none, children: [
+            Container(
+              width: double.infinity,
+              margin: EdgeInsets.only(top: mascot * .3),
+              padding: const EdgeInsets.fromLTRB(AppSpacing.x4, AppSpacing.x6, AppSpacing.x4, AppSpacing.x6),
+              decoration: BoxDecoration(
+                color: GamePalette.card,
+                borderRadius: BorderRadius.circular(AppRadii.xl),
+                boxShadow: [
+                  BoxShadow(color: Colors.black.withValues(alpha: .3), blurRadius: 20, offset: const Offset(0, 10)),
+                ],
+              ),
+              child: Padding(
+                padding: EdgeInsetsDirectional.only(end: mascot * .76),
+                child: Text(
+                  prompt,
+                  style: const TextStyle(
+                      color: GamePalette.cardInk, fontSize: 20, fontWeight: FontWeight.w700, height: 1.7),
+                ),
               ),
             ),
-          ),
-          PositionedDirectional(
-            end: -8,
-            top: -6,
-            child: Mascot(mood: mood, size: 92, bob: mood == OwlMood.thinking),
-          ),
-        ]),
+            PositionedDirectional(
+              end: -8,
+              top: -6,
+              child: Mascot(mood: mood, size: mascot, bob: mood == OwlMood.thinking),
+            ),
+          ]);
+        }),
       );
 }
 
 enum _OptionState { idle, correct, wrong, dimmed, hidden }
 
 class _OptionTile extends StatelessWidget {
-  const _OptionTile({super.key, required this.index, required this.text, required this.state, required this.delay, required this.onTap});
+  const _OptionTile(
+      {super.key,
+      required this.index,
+      required this.text,
+      required this.state,
+      required this.delay,
+      required this.onTap});
   final int index;
   final String text;
   final _OptionState state;
@@ -426,7 +460,8 @@ class _OptionTile extends StatelessWidget {
           decoration: BoxDecoration(color: badge, shape: BoxShape.circle),
           child: icon != null
               ? Icon(icon, color: Colors.white, size: 22)
-              : Text(_letters[index], style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 13)),
+              : Text(_letters[index],
+                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 13)),
         ),
         const SizedBox(width: AppSpacing.x3),
         Expanded(
@@ -516,7 +551,8 @@ class _FeedbackPanel extends StatelessWidget {
                   scale: CurvedAnimation(parent: pop, curve: Curves.elasticOut),
                   child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: AppSpacing.x3, vertical: 2),
-                    decoration: BoxDecoration(gradient: GamePalette.goldGradient, borderRadius: BorderRadius.circular(AppRadii.pill)),
+                    decoration: BoxDecoration(
+                        gradient: GamePalette.goldGradient, borderRadius: BorderRadius.circular(AppRadii.pill)),
                     child: Text('+${faNum(points)}',
                         style: const TextStyle(color: GamePalette.cardInk, fontWeight: FontWeight.w700, fontSize: 18)),
                   ),
@@ -530,11 +566,13 @@ class _FeedbackPanel extends StatelessWidget {
               ),
             const SizedBox(height: AppSpacing.x2),
             ConstrainedBox(
-              constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * .22),
+              constraints: BoxConstraints(
+                  maxHeight: MediaQuery.sizeOf(context).height * (Responsive.isShort(context) ? .16 : .22)),
               child: SingleChildScrollView(
                 child: Text.rich(
                   TextSpan(children: [
-                    const TextSpan(text: 'می‌دانستی؟ ', style: TextStyle(color: GamePalette.gold, fontWeight: FontWeight.w700)),
+                    const TextSpan(
+                        text: 'می‌دانستی؟ ', style: TextStyle(color: GamePalette.gold, fontWeight: FontWeight.w700)),
                     TextSpan(text: explanation),
                   ]),
                   style: TextStyle(color: Colors.white.withValues(alpha: .88), height: 1.9, fontSize: 14),

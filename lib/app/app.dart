@@ -9,8 +9,11 @@ import 'theme/app_theme.dart';
 import 'theme_mode.dart';
 
 class HamechidanApp extends StatelessWidget {
-  const HamechidanApp({super.key, required this.progress});
+  const HamechidanApp({super.key, required this.progress, this.home});
   final ProgressController progress;
+
+  /// First screen; defaults to the animated splash. Tests pass another one.
+  final Widget? home;
 
   @override
   Widget build(BuildContext context) => GameScope(
@@ -26,7 +29,7 @@ class HamechidanApp extends StatelessWidget {
             theme: AppTheme.light(),
             darkTheme: AppTheme.dark(),
             themeMode: mode,
-            home: const SplashScreen(),
+            home: home ?? const SplashScreen(),
           ),
         ),
       );

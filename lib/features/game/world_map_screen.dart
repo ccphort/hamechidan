@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 
+import '../../app/responsive.dart';
 import '../../app/theme/app_theme.dart';
 import 'game_models.dart';
 import 'game_scope.dart';
@@ -23,8 +24,8 @@ class WorldMapScreen extends StatefulWidget {
 }
 
 class _WorldMapScreenState extends State<WorldMapScreen> with SingleTickerProviderStateMixin {
-  late final AnimationController _pulse =
-      AnimationController(vsync: this, duration: const Duration(milliseconds: 1100))..repeat(reverse: true);
+  late final AnimationController _pulse = AnimationController(vsync: this, duration: const Duration(milliseconds: 1100))
+    ..repeat(reverse: true);
 
   @override
   void initState() {
@@ -77,21 +78,28 @@ class _WorldMapScreenState extends State<WorldMapScreen> with SingleTickerProvid
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Text(world.title,
-                        style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w700, height: 1.4)),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                            color: Colors.white, fontSize: 20, fontWeight: FontWeight.w700, height: 1.4)),
                     Text(world.description,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(color: Colors.white.withValues(alpha: .75), fontSize: 13)),
                   ]),
                 ),
-                StatChip(icon: Icons.star_rounded, value: '${faNum(progress.worldStars(world))}/${faNum(world.maxStars)}'),
+                StatChip(
+                    icon: Icons.star_rounded, value: '${faNum(progress.worldStars(world))}/${faNum(world.maxStars)}'),
               ]),
             ),
             Expanded(
               child: LayoutBuilder(builder: (context, constraints) {
                 const nodeGap = 150.0;
                 final height = max(constraints.maxHeight, nodeGap * (levels.length + 1) + 40);
-                final width = constraints.maxWidth;
+                // The path lives in a centered column no wider than the
+                // content width, so wide screens and landscape stay compact.
+                final width = min(constraints.maxWidth, Responsive.maxContentWidth);
+                final mascotSize = (width * .24).clamp(64.0, 96.0);
                 Offset pos(int i) {
                   // Zig-zag columns, bottom to top.
                   final xs = [.5, .25, .72, .38, .65];
@@ -104,41 +112,46 @@ class _WorldMapScreenState extends State<WorldMapScreen> with SingleTickerProvid
                 final points = [Offset(width * .5, height - 34), for (var i = 0; i < levels.length; i++) pos(i)];
                 return SingleChildScrollView(
                   reverse: true,
-                  child: SizedBox(
-                    height: height,
-                    width: width,
-                    child: Stack(clipBehavior: Clip.none, children: [
-                      Positioned.fill(
-                        child: CustomPaint(
-                          painter: _PathPainter(points, completed: levels.where(progress.isLevelCompleted).length),
-                        ),
-                      ),
-                      // Start flag.
-                      Positioned(
-                        left: points.first.dx - 22,
-                        top: points.first.dy - 22,
-                        child: const Icon(Icons.flag_rounded, color: GamePalette.gold, size: 44),
-                      ),
-                      for (var i = 0; i < levels.length; i++)
-                        Positioned(
-                          left: points[i + 1].dx - 48,
-                          top: points[i + 1].dy - 48,
-                          width: 96,
-                          child: _LevelNode(
-                            level: levels[i],
-                            progress: progress,
-                            pulse: levels[i] == current ? _pulse : null,
-                            color: world.color,
-                            onTap: () => _onNodeTap(levels[i], progress),
+                  child: Center(
+                    child: SizedBox(
+                      height: height,
+                      width: width,
+                      child: Stack(clipBehavior: Clip.none, children: [
+                        Positioned.fill(
+                          child: CustomPaint(
+                            painter: _PathPainter(points, completed: levels.where(progress.isLevelCompleted).length),
                           ),
                         ),
-                      if (current != null)
+                        // Start flag.
                         Positioned(
-                          left: points[current.index + 1].dx + (points[current.index + 1].dx > width / 2 ? -150 : 46),
-                          top: points[current.index + 1].dy - 70,
-                          child: const IgnorePointer(child: Mascot(mood: OwlMood.happy, size: 96)),
+                          left: points.first.dx - 22,
+                          top: points.first.dy - 22,
+                          child: const Icon(Icons.flag_rounded, color: GamePalette.gold, size: 44),
                         ),
-                    ]),
+                        for (var i = 0; i < levels.length; i++)
+                          Positioned(
+                            left: points[i + 1].dx - 48,
+                            top: points[i + 1].dy - 48,
+                            width: 96,
+                            child: _LevelNode(
+                              level: levels[i],
+                              progress: progress,
+                              pulse: levels[i] == current ? _pulse : null,
+                              color: world.color,
+                              onTap: () => _onNodeTap(levels[i], progress),
+                            ),
+                          ),
+                        if (current != null)
+                          Positioned(
+                            left: (points[current.index + 1].dx > width / 2
+                                    ? points[current.index + 1].dx - 54 - mascotSize
+                                    : points[current.index + 1].dx + 46)
+                                .clamp(0.0, max(0.0, width - mascotSize)),
+                            top: points[current.index + 1].dy - 70,
+                            child: IgnorePointer(child: Mascot(mood: OwlMood.happy, size: mascotSize)),
+                          ),
+                      ]),
+                    ),
                   ),
                 );
               }),
@@ -166,8 +179,17 @@ class _WorldMapScreenState extends State<WorldMapScreen> with SingleTickerProvid
     final progress = GameScope.read(context);
     if (!progress.isLevelUnlocked(level)) return;
     final world = progress.content.world(level.worldId);
+    final navigator = Navigator.of(context);
+    // isScrollControlled lets the sheet be as tall as its content needs. With
+    // the default (max 9/16 of the screen height) the sheet's column
+    // overflowed on short screens (landscape, emulator windows, small
+    // phones) and the start button was laid out outside the sheet's bounds,
+    // where it was painted but could not receive taps.
     showModalBottomSheet<void>(
       context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      constraints: const BoxConstraints(maxWidth: Responsive.maxContentWidth),
       backgroundColor: Colors.transparent,
       builder: (sheetContext) => _LevelSheet(
         level: level,
@@ -176,7 +198,7 @@ class _WorldMapScreenState extends State<WorldMapScreen> with SingleTickerProvid
         best: progress.bestScoreFor(level.id),
         onStart: () {
           Navigator.of(sheetContext).pop();
-          Navigator.of(context).push(GameRoute<void>(QuizScreen(levelId: level.id)));
+          navigator.push(GameRoute<void>(QuizScreen(levelId: level.id)));
         },
       ),
     );
@@ -184,7 +206,8 @@ class _WorldMapScreenState extends State<WorldMapScreen> with SingleTickerProvid
 }
 
 class _LevelNode extends StatelessWidget {
-  const _LevelNode({required this.level, required this.progress, required this.pulse, required this.color, required this.onTap});
+  const _LevelNode(
+      {required this.level, required this.progress, required this.pulse, required this.color, required this.onTap});
   final GameLevel level;
   final ProgressController progress;
   final Animation<double>? pulse;
@@ -236,7 +259,8 @@ class _LevelNode extends StatelessWidget {
         const SizedBox(height: 4),
         if (unlocked) StarRow(stars: stars, size: 20),
         if (level.isBoss)
-          const Text('چالش استاد', style: TextStyle(color: GamePalette.gold, fontWeight: FontWeight.w700, fontSize: 12)),
+          const Text('چالش استاد',
+              style: TextStyle(color: GamePalette.gold, fontWeight: FontWeight.w700, fontSize: 12)),
       ]),
     );
   }
@@ -277,7 +301,8 @@ class _PathPainter extends CustomPainter {
 }
 
 class _LevelSheet extends StatelessWidget {
-  const _LevelSheet({required this.level, required this.world, required this.stars, required this.best, required this.onStart});
+  const _LevelSheet(
+      {required this.level, required this.world, required this.stars, required this.best, required this.onStart});
   final GameLevel level;
   final GameWorld world;
   final int stars;
@@ -287,46 +312,77 @@ class _LevelSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final title = level.isBoss ? 'چالش استاد ${world.title}' : 'مرحلهٔ ${faNum(level.number)}';
-    return Container(
-      margin: const EdgeInsets.all(AppSpacing.x3),
-      padding: const EdgeInsets.all(AppSpacing.x6),
-      decoration: BoxDecoration(
-        color: const Color(0xFF241447),
-        borderRadius: BorderRadius.circular(AppRadii.xl),
-        border: Border.all(color: Colors.white.withValues(alpha: .12)),
-      ),
-      child: SafeArea(
-        top: false,
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Row(children: [
-            const Mascot(mood: OwlMood.thinking, size: 90, bob: false),
-            const SizedBox(width: AppSpacing.x3),
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(title, style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w700)),
-                StarRow(stars: stars, size: 26),
-                if (best > 0)
-                  Text('بهترین امتیاز: ${faNum(best)}', style: TextStyle(color: Colors.white.withValues(alpha: .75))),
-              ]),
+    final short = Responsive.isShort(context);
+    final maxHeight = MediaQuery.sizeOf(context).height * .92;
+    return ConstrainedBox(
+      constraints: BoxConstraints(maxHeight: maxHeight),
+      child: Container(
+        margin: const EdgeInsets.all(AppSpacing.x3),
+        padding: EdgeInsets.all(short ? AppSpacing.x4 : AppSpacing.x6),
+        decoration: BoxDecoration(
+          color: const Color(0xFF241447),
+          borderRadius: BorderRadius.circular(AppRadii.xl),
+          border: Border.all(color: Colors.white.withValues(alpha: .12)),
+        ),
+        child: SafeArea(
+          top: false,
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            // Details scroll when space is tight; the start button below them
+            // always stays visible and tappable.
+            Flexible(
+              child: SingleChildScrollView(
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  Row(children: [
+                    Mascot(mood: OwlMood.thinking, size: short ? 64 : 90, bob: false),
+                    const SizedBox(width: AppSpacing.x3),
+                    Expanded(
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text(title,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w700)),
+                        StarRow(stars: stars, size: 26),
+                        if (best > 0)
+                          Text('بهترین امتیاز: ${faNum(best)}',
+                              style: TextStyle(color: Colors.white.withValues(alpha: .75))),
+                      ]),
+                    ),
+                  ]),
+                  const SizedBox(height: AppSpacing.x4),
+                  Wrap(spacing: AppSpacing.x2, runSpacing: AppSpacing.x2, alignment: WrapAlignment.center, children: [
+                    StatChip(
+                        icon: Icons.quiz_rounded,
+                        value: '${faNum(level.questions.length)} پرسش',
+                        color: GamePalette.teal),
+                    StatChip(
+                        icon: Icons.timer_rounded,
+                        value: '${faNum(level.secondsPerQuestion)} ثانیه',
+                        color: Colors.white),
+                    StatChip(
+                        icon: Icons.favorite_rounded,
+                        value: '${faNum(GameRules.hearts)} جان',
+                        color: GamePalette.wrong),
+                  ]),
+                  const SizedBox(height: AppSpacing.x3),
+                  Text(
+                    level.isBoss
+                        ? 'پرسش‌هایی از سراسر این دنیا، با زمان کمتر. آماده‌ای؟'
+                        : '۳ ستاره: همه درست و سریع · ۲ ستاره: ۸۰٪ درست · ۱ ستاره: ۶۰٪ درست',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: Colors.white.withValues(alpha: .8), height: 1.8),
+                  ),
+                ]),
+              ),
+            ),
+            SizedBox(height: short ? AppSpacing.x3 : AppSpacing.x4),
+            GameButton(
+              key: const ValueKey('level-start'),
+              label: stars > 0 ? 'دوباره بازی کن' : 'بزن بریم!',
+              icon: Icons.play_arrow_rounded,
+              onTap: onStart,
             ),
           ]),
-          const SizedBox(height: AppSpacing.x4),
-          Wrap(spacing: AppSpacing.x2, runSpacing: AppSpacing.x2, alignment: WrapAlignment.center, children: [
-            StatChip(icon: Icons.quiz_rounded, value: '${faNum(level.questions.length)} پرسش', color: GamePalette.teal),
-            StatChip(icon: Icons.timer_rounded, value: '${faNum(level.secondsPerQuestion)} ثانیه', color: Colors.white),
-            StatChip(icon: Icons.favorite_rounded, value: '${faNum(GameRules.hearts)} جان', color: GamePalette.wrong),
-          ]),
-          const SizedBox(height: AppSpacing.x3),
-          Text(
-            level.isBoss
-                ? 'پرسش‌هایی از سراسر این دنیا، با زمان کمتر. آماده‌ای؟'
-                : '۳ ستاره: همه درست و سریع · ۲ ستاره: ۸۰٪ درست · ۱ ستاره: ۶۰٪ درست',
-            textAlign: TextAlign.center,
-            style: TextStyle(color: Colors.white.withValues(alpha: .8), height: 1.8),
-          ),
-          const SizedBox(height: AppSpacing.x4),
-          GameButton(label: stars > 0 ? 'دوباره بازی کن' : 'بزن بریم!', icon: Icons.play_arrow_rounded, onTap: onStart),
-        ]),
+        ),
       ),
     );
   }
